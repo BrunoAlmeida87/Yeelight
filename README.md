@@ -276,7 +276,7 @@ python -m venv .venv
 - **Arquitetura e adaptadores:** veja [docs/arquitetura.md](docs/arquitetura.md). Novos fabricantes entram como adaptadores em `lumicontrol/adapters/`.
 - **Demonstração estática:** `python scripts/build_pages.py` gera `site/`, publicada pelo workflow do GitHub Pages.
 - **Executável:** `pyinstaller packaging/lumicontrol.spec --noconfirm`, gerado automaticamente pelo workflow de release.
-- **Release:** crie uma tag `vX.Y.Z` (igual a `lumicontrol/__init__.py`). O workflow publica o `.zip` com o código e o `.zip` com o executável.
+- **Release:** publique uma release com a tag `vX.Y.Z`, que deve ser igual à versão em `lumicontrol/__init__.py`. Pode ser pela interface do GitHub (*Releases → Draft a new release*) ou com `git push` da tag. O workflow testa o código, gera o `.zip` com o código e o `.zip` com o executável e os anexa à release. Executado manualmente sem tag, ele só gera os pacotes como artefatos.
 
 Estrutura do projeto:
 
