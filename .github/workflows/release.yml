@@ -3,17 +3,25 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  release:
+    types: [published]  # release criada pela interface do GitHub (cria a tag)
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag existente a publicar (ex.: v1.0.0)"
-        required: true
+        description: "Tag existente a publicar (ex.: v1.0.0). Vazio = apenas gera os pacotes, sem publicar."
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # vazio em execução manual sem tag: gera os pacotes como artefatos, sem publicar
+  TAG: ${{ github.event.inputs.tag || github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: true
   LUMICONTROL_NO_UPDATE_CHECK: "1"
 
 jobs:
@@ -23,12 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements-dev.txt
       - name: Versão do código igual à tag
+        if: env.TAG != ''
         run: |
           V=$(python -c "import lumicontrol; print(lumicontrol.__version__)")
           test "v$V" = "$TAG" || { echo "Tag $TAG difere da versão $V"; exit 1; }
@@ -41,10 +50,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG || github.ref }}
       - name: Pacote com o código (LumiControl-X.Y.Z.zip)
         run: |
-          V="${TAG#v}"
+          V=$(python3 -c "import lumicontrol; print(lumicontrol.__version__)")
           git archive --format=zip --prefix="LumiControl-$V/" -o "LumiControl-$V.zip" HEAD
           unzip -l "LumiControl-$V.zip" | tail -1
           sha256sum "LumiControl-$V.zip" > "LumiControl-$V.zip.sha256"
@@ -60,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -91,7 +100,7 @@ jobs:
       - name: Pacote (LumiControl-X.Y.Z-windows-exe.zip)
         shell: pwsh
         run: |
-          $v = "$env:TAG".TrimStart("v")
+          $v = python -c "import lumicontrol; print(lumicontrol.__version__)"
           $dir = "dist\LumiControl"
           Copy-Item README.md, LICENSE, CHANGELOG.md, config.example.toml $dir
           New-Item -ItemType Directory -Force "$dir\scripts" | Out-Null
@@ -105,18 +114,19 @@ jobs:
 
   publish:
     needs: [source, windows-exe]
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
       - name: Notas da versão (CHANGELOG)
         run: |
-          V="${TAG#v}"
+          V=$(python3 -c "import lumicontrol; print(lumicontrol.__version__)")
           awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
           cat >> notes.md <<'MD'
 
@@ -134,7 +144,8 @@ jobs:
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber
-            gh release edit "$TAG" --notes-file notes.md
+            # mantém as notas escritas manualmente; acrescenta a lista de arquivos se estiverem vazias
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then gh release edit "$TAG" --notes-file notes.md; fi
           else
             gh release create "$TAG" out/* --title "LumiControl ${TAG#v}" --notes-file notes.md --verify-tag
           fi
