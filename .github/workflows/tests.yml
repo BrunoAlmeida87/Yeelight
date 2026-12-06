@@ -68,20 +68,24 @@ jobs:
       - name: instalar.bat /quiet
         shell: cmd
         run: call instalar.bat /quiet
-      - name: iniciar.bat /silent (modo simulação)
-        shell: cmd
+      - name: iniciar.bat /silent (modo simulação) e verificação da API
+        shell: pwsh
         env:
           LUMICONTROL_SIMULATION: "1"
-        run: call iniciar.bat /silent
-      - name: Verifica a API
-        shell: pwsh
         run: |
+          cmd /c "iniciar.bat /silent"
+          "iniciar.bat terminou com código $LASTEXITCODE"
           $ok = $false
           for ($i = 0; $i -lt 40; $i++) {
             Start-Sleep -Seconds 1
             try { $h = Invoke-RestMethod http://127.0.0.1:8765/api/health; if ($h.ok) { $ok = $true; break } } catch {}
           }
-          if (-not $ok) { throw "servidor não respondeu" }
+          if (-not $ok) {
+            Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*lumicontrol*' -or $_.CommandLine -like '*servidor.bat*' } | Select-Object ProcessId, CommandLine | Format-List
+            Get-ChildItem data -Recurse -ErrorAction SilentlyContinue | Select-Object FullName
+            Get-Content data\logs\*.log -ErrorAction SilentlyContinue
+            throw "servidor não respondeu"
+          }
           Start-Sleep -Seconds 4
           $s = Invoke-RestMethod http://127.0.0.1:8765/api/summary
           "Resumo: $($s | ConvertTo-Json -Compress)"
