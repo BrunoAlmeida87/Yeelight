@@ -18,11 +18,11 @@ permissions:
 env:
   # vazio em execução manual sem tag: gera os pacotes como artefatos, sem publicar
   TAG: ${{ github.event.inputs.tag || github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  LUMICONTROL_NO_UPDATE_CHECK: "1"
 
 concurrency:
   group: release-${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
   cancel-in-progress: true
-  LUMICONTROL_NO_UPDATE_CHECK: "1"
 
 jobs:
   test:
