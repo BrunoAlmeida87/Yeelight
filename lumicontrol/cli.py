@@ -7,6 +7,8 @@ Comandos:
   stop                encerra o servidor em execução
   status              mostra se o servidor está em execução e os endereços
   urls                mostra os endereços de acesso
+  open                abre a interface no navegador
+  tray                inicia o aplicativo de bandeja
   set-password        define a senha de acesso pela rede local
   lan on|off          habilita/desabilita o acesso pela rede local (requer reinício)
   autostart on|off    inicia com o Windows
@@ -168,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.tray or args.command == "tray":
         from .tray import main as tray_main
 
-        return tray_main()
+        return tray_main(open_browser=not args.no_browser)
     cmd = args.command
     if cmd == "run":
         return run_server(args)
@@ -177,6 +179,9 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_stop(cfg)
     if cmd == "status":
         return cmd_status(cfg)
+    if cmd == "open":
+        webbrowser.open(f"{cfg.scheme}://localhost:{cfg.port}")
+        return 0
     if cmd == "urls":
         from .netinfo import lan_ips
 

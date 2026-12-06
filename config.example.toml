@@ -1,0 +1,59 @@
+# ============================================================================
+# LumiControl — arquivo de configuração
+# Copie este arquivo para "config.toml" (o instalar.bat faz isso automaticamente).
+# Preferências do dia a dia (tema, fuso horário, cores, senha...) são ajustadas
+# pela própria interface e ficam no banco de dados local (pasta data/).
+# NUNCA publique o config.toml nem a pasta data/ — eles são ignorados pelo git.
+# ============================================================================
+
+[server]
+# 127.0.0.1 = somente este computador (padrão, mais seguro).
+# 0.0.0.0   = permite acesso pela rede local (celular, tablet). Exige senha.
+#             Prefira ativar pela interface: Configurações → Acesso pela rede local.
+host = "127.0.0.1"
+port = 8765
+# Abre o navegador automaticamente ao iniciar
+open_browser = true
+# DEBUG, INFO, WARNING ou ERROR
+log_level = "INFO"
+# Nomes adicionais aceitos no cabeçalho Host (ex.: um nome configurado no seu roteador).
+# IPs, "localhost" e o nome deste computador já são aceitos.
+allowed_hosts = []
+
+[tls]
+# HTTPS opcional (necessário para instalar como PWA completo no celular).
+# Gere certificados locais, por exemplo com "mkcert", e informe os caminhos:
+certfile = ""
+keyfile = ""
+
+[paths]
+# Pasta dos dados (banco SQLite, logs e backups). Relativa à pasta de instalação.
+data_dir = "data"
+
+[yeelight]
+# Tempo máximo de espera por respostas das lâmpadas (segundos)
+timeout = 5.0
+# Intervalo da busca automática por novos dispositivos (segundos)
+discovery_interval = 300
+# Consulta periódica de estado quando não chegam notificações (segundos)
+poll_interval = 60
+# Limite de comandos por minuto por lâmpada (o firmware limita a cerca de 60)
+rate_limit_per_minute = 55
+# Escuta os anúncios que as lâmpadas enviam ao ligar (porta UDP 1982)
+listen_advertisements = true
+# Endereços adicionais para busca direta (ex.: lâmpadas em outra sub-rede)
+# unicast_targets = [["192.168.10.50", 1982]]
+
+[simulation]
+# Modo de demonstração/testes: cria lâmpadas SIMULADAS neste computador.
+# Elas são claramente identificadas como "SIMULADO" na interface.
+enabled = false
+devices = 4
+# true = usa somente dispositivos simulados (não procura lâmpadas reais)
+only = true
+
+[updates]
+# Repositório no GitHub de onde vêm as atualizações
+repository = "BrunoAlmeida87/Yeelight"
+# Verifica se há nova versão ao iniciar (precisa de internet; nada é enviado além da consulta)
+check_on_start = true
