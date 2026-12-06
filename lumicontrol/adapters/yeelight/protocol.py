@@ -17,6 +17,7 @@ Resumo do protocolo:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -167,6 +168,9 @@ class DiscoveryInfo:
         return capabilities_from_support(self.support)
 
 
+VALID_ID = re.compile(r"^(0x)?[0-9a-fA-F]{1,32}$")
+
+
 def normalize_id(raw: str) -> str:
     """Normaliza o identificador hexadecimal (ex.: ``0x000000000015243f``)."""
     raw = raw.strip().lower()
@@ -217,23 +221,24 @@ def parse_discovery(data: bytes | str, fallback_host: str | None = None) -> Disc
     location = headers.get("location", "")
     if not location.lower().startswith("yeelight://"):
         return None
-    if "id" not in headers:
-        return None
+    if "id" not in headers or not VALID_ID.match(headers["id"].strip()):
+        return None  # identificador ausente ou malformado (mensagem não confiável)
     host, port = parse_location(location)
     if not host and fallback_host:
         host = fallback_host
     known = {"location", "id", "model", "fw_ver", "support", "name", "cache-control", "date", "ext",
              "server", "host", "nts", SIMULATED_HEADER}
     props = {k: v for k, v in headers.items() if k not in known}
-    support = [s for s in headers.get("support", "").split() if s]
+    # O protocolo não é autenticado: limita tamanhos de campos vindos da rede
+    support = [s for s in headers.get("support", "").split() if s and len(s) <= 32][:64]
     return DiscoveryInfo(
         id=normalize_id(headers["id"]),
         host=host,
         port=port,
-        model=headers.get("model", "unknown") or "unknown",
-        fw_ver=headers.get("fw_ver", ""),
+        model=(headers.get("model", "") or "unknown")[:40],
+        fw_ver=headers.get("fw_ver", "")[:20],
         support=support,
-        name=decode_name(headers.get("name", "")),
+        name=decode_name(headers.get("name", ""))[:60],
         props=props,
         simulated=headers.get(SIMULATED_HEADER, "") == "1",
     )
@@ -354,7 +359,7 @@ def props_to_state(props: dict[str, Any]) -> dict[str, Any]:
     if (v := _int(props.get("music_on"))) is not None:
         state["music"] = v == 1
     if isinstance(props.get("name"), str) and props.get("name"):
-        state["device_name"] = props["name"]
+        state["device_name"] = props["name"][:60]
     return state
 
 

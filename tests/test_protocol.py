@@ -138,3 +138,17 @@ def test_all_effects_build_valid_flows(effect):
         for i in range(0, len(values), 4):
             duration, mode, _value, bright = values[i:i + 4]
             assert duration >= 50 and mode in (1, 2, 7) and (bright == -1 or 1 <= bright <= 100)
+
+
+def test_parse_discovery_rejects_malformed_and_bounds_fields():
+    from lumicontrol.adapters.yeelight import protocol as p
+
+    bad = "HTTP/1.1 200 OK\r\nLocation: yeelight://192.0.2.5:55443\r\nid: <script>\r\n\r\n"
+    assert p.parse_discovery(bad) is None
+    long_name = "A" * 500
+    ok = (f"HTTP/1.1 200 OK\r\nLocation: yeelight://192.0.2.5:55443\r\nid: 0x00000000abcdef12\r\n"
+          f"model: {'m' * 100}\r\nname: {long_name}\r\nsupport: get_prop {'x' * 100} set_power\r\n\r\n")
+    info = p.parse_discovery(ok)
+    assert info is not None
+    assert len(info.name) == 60 and len(info.model) == 40
+    assert info.support == ["get_prop", "set_power"]
