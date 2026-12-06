@@ -349,6 +349,7 @@ class YeelightAdapter(DeviceAdapter):
         self.poll_interval = float(opts.get("poll_interval", 60.0))
         self.rate_limit = int(opts.get("rate_limit_per_minute", 55))
         self.discovery_interval = float(opts.get("discovery_interval", 300.0))
+        self.search_timeout = float(opts.get("search_timeout", 3.0))
         self.listen_advertisements = bool(opts.get("listen_advertisements", True))
         self.unicast_targets: list[tuple[str, int]] = list(opts.get("unicast_targets", []))
         self.multicast = bool(opts.get("multicast", True))
@@ -394,7 +395,7 @@ class YeelightAdapter(DeviceAdapter):
         await asyncio.sleep(0.2)
         while True:
             try:
-                await self.discover()
+                await self.discover(self.search_timeout)
             except Exception:  # noqa: BLE001
                 log.exception("Falha na descoberta periódica")
             await asyncio.sleep(self.discovery_interval)

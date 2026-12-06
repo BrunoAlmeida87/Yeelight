@@ -108,6 +108,7 @@ async def lifespan(app: FastAPI):
                                        seed=int(cfg.simulation.get("seed", 7)))
         await state.simulator.start()
         yeelight_opts["unicast_targets"] = [state.simulator.discovery_target]
+        yeelight_opts.setdefault("search_timeout", 1.0)
         if cfg.simulation.get("only", True):
             # somente dispositivos simulados (não envia multicast para a rede real)
             yeelight_opts["multicast"] = False

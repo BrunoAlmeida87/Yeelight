@@ -10,10 +10,12 @@ import time
 from typing import Any
 
 from . import __version__
-from .adapters.yeelight import protocol as yp
 from .adapters.yeelight.discovery import search
 from .core.hub import Hub
 from .netinfo import guess_primary_ip, list_interfaces, same_subnet
+
+MAIN_METHODS = ["set_power", "toggle", "set_bright", "set_ct_abx", "set_rgb", "set_hsv", "start_cf", "stop_cf",
+                "set_scene", "set_default", "set_name", "get_prop"]
 
 LAN_CONTROL_HELP = [
     "Abra o aplicativo oficial Yeelight (ou Yeelight Pro / Mi Home, conforme o modelo).",
@@ -156,9 +158,10 @@ async def run_diagnostics(hub: Hub, config, include_devices: bool = True) -> dic
                 "id": dev.id, "name": dev.name, "host": dev.host, "port": dev.port, "model": dev.model,
                 "firmware": dev.firmware, "status": dev.status, "simulated": dev.simulated,
                 "tcp": probe, "same_subnet": bool(subnet) or dev.host.startswith("127."),
-                "latency_ms": dev.latency_ms, "last_error": dev.last_error,
+                "latency_ms": round(dev.latency_ms, 1) if dev.latency_ms is not None else None,
+                "last_error": dev.last_error,
                 "capabilities": dev.capabilities,
-                "unsupported": sorted(set(yp.METHOD_CAPABILITIES) - set(dev.support)) if dev.support else [],
+                "unsupported": sorted(set(MAIN_METHODS) - set(dev.support)) if dev.support else [],
                 "issues": [],
             }
             if not entry["same_subnet"]:
