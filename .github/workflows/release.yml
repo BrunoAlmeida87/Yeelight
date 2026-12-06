@@ -1,0 +1,140 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag existente a publicar (ex.: v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  LUMICONTROL_NO_UPDATE_CHECK: "1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Versão do código igual à tag
+        run: |
+          V=$(python -c "import lumicontrol; print(lumicontrol.__version__)")
+          test "v$V" = "$TAG" || { echo "Tag $TAG difere da versão $V"; exit 1; }
+      - run: python -m ruff check lumicontrol tests scripts packaging
+      - run: python -m pytest -q
+
+  source:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Pacote com o código (LumiControl-X.Y.Z.zip)
+        run: |
+          V="${TAG#v}"
+          git archive --format=zip --prefix="LumiControl-$V/" -o "LumiControl-$V.zip" HEAD
+          unzip -l "LumiControl-$V.zip" | tail -1
+          sha256sum "LumiControl-$V.zip" > "LumiControl-$V.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: LumiControl-*.zip*
+
+  windows-exe:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências
+        run: python -m pip install -r requirements.txt -r requirements-tray.txt pyinstaller
+      - name: PyInstaller
+        run: pyinstaller packaging/lumicontrol.spec --noconfirm
+      - name: Teste do executável
+        shell: pwsh
+        run: |
+          $dir = "dist\LumiControl"
+          & "$dir\lumicontrol-cli.exe" --version
+          $p = Start-Process -FilePath "$dir\lumicontrol-cli.exe" -ArgumentList "run","--simulate","--no-browser" -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 1
+            try { $h = Invoke-RestMethod http://127.0.0.1:8765/api/health; if ($h.ok) { $ok = $true; break } } catch {}
+          }
+          if (-not $ok) { throw "executável não iniciou o servidor" }
+          Start-Sleep -Seconds 4
+          $s = Invoke-RestMethod http://127.0.0.1:8765/api/summary
+          "Resumo: $($s | ConvertTo-Json -Compress)"
+          if ($s.online -lt 1) { throw "simulador não respondeu" }
+          (Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing).StatusCode
+          & "$dir\lumicontrol-cli.exe" stop
+          Start-Sleep -Seconds 2
+          Remove-Item -Recurse -Force "$dir\data" -ErrorAction SilentlyContinue
+      - name: Pacote (LumiControl-X.Y.Z-windows-exe.zip)
+        shell: pwsh
+        run: |
+          $v = "$env:TAG".TrimStart("v")
+          $dir = "dist\LumiControl"
+          Copy-Item README.md, LICENSE, CHANGELOG.md, config.example.toml $dir
+          New-Item -ItemType Directory -Force "$dir\scripts" | Out-Null
+          Copy-Item scripts\firewall-permitir.bat "$dir\scripts\"
+          Compress-Archive -Path "$dir\*" -DestinationPath "LumiControl-$v-windows-exe.zip"
+          (Get-FileHash "LumiControl-$v-windows-exe.zip" -Algorithm SHA256).Hash.ToLower() + "  LumiControl-$v-windows-exe.zip" | Out-File -Encoding ascii "LumiControl-$v-windows-exe.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: LumiControl-*-windows-exe.zip*
+
+  publish:
+    needs: [source, windows-exe]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Notas da versão (CHANGELOG)
+        run: |
+          V="${TAG#v}"
+          awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
+          cat >> notes.md <<'MD'
+
+          ---
+          **Arquivos**
+          - `LumiControl-X.Y.Z.zip`: código com scripts de instalação (requer Python 3.11+). Recomendado; suporta atualização automática.
+          - `LumiControl-X.Y.Z-windows-exe.zip`: executável para Windows 10/11, sem Python.
+
+          Instruções: veja o [README](https://github.com/${{ github.repository }}#instalação).
+          MD
+          sed -i "s/X\.Y\.Z/$V/g" notes.md
+      - name: Publica ou atualiza a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" out/* --title "LumiControl ${TAG#v}" --notes-file notes.md --verify-tag
+          fi

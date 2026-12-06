@@ -137,7 +137,7 @@ def _safe_extract(zf: zipfile.ZipFile, dest: Path) -> None:
     dest = dest.resolve()
     for member in zf.infolist():
         target = (dest / member.filename).resolve()
-        if not str(target).startswith(str(dest)):
+        if target != dest and not target.is_relative_to(dest):
             raise ValueError(f"caminho inválido no pacote: {member.filename}")
     zf.extractall(dest)
 

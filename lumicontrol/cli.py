@@ -155,6 +155,16 @@ def cmd_status(cfg) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    frozen = getattr(sys, "frozen", False)
+    # Executável sem console (LumiControl.exe): não há stdout/stderr
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+    if argv is None:
+        argv = sys.argv[1:]
+        if frozen and not argv:
+            argv = ["--tray"]  # duplo clique no executável abre o aplicativo de bandeja
     parser = argparse.ArgumentParser(prog="lumicontrol", description=f"{APP_NAME} {__version__}")
     parser.add_argument("command", nargs="?", default="run")
     parser.add_argument("value", nargs="?")

@@ -1,5 +1,5 @@
 // Ações compartilhadas entre telas
-import { post } from "../api.js";
+import { isDemo, post } from "../api.js";
 import { icon } from "../icons.js";
 import { commandTarget, store, targetIds } from "../store.js";
 import { $, esc, html, openSheet, reportBulk, toast } from "../ui.js";
@@ -91,7 +91,9 @@ export function sceneSwatch(scene) {
 export function banners() {
   const box = html("<div></div>");
   if (store.simulation) {
-    box.append(html(`<div class="banner sim">${icon("sim")}<span class="grow"><b>Modo de simulação.</b> Os dispositivos marcados como SIMULADO não são lâmpadas reais.</span></div>`));
+    box.append(html(isDemo()
+      ? `<div class="banner sim">${icon("sim")}<span class="grow"><b>Demonstração com dispositivos simulados.</b> Nada aqui controla lâmpadas reais; para isso, instale o LumiControl no seu computador.</span><a class="btn sm" href="https://github.com/BrunoAlmeida87/Yeelight#instala%C3%A7%C3%A3o" target="_blank" rel="noopener">Instalar</a></div>`
+      : `<div class="banner sim">${icon("sim")}<span class="grow"><b>Modo de simulação.</b> Os dispositivos marcados como SIMULADO não são lâmpadas reais.</span></div>`));
   }
   if (store.update?.newer) {
     box.append(html(`<div class="banner info">${icon("download")}<span class="grow">Nova versão ${esc(store.update.latest)} disponível.</span><a class="btn sm" href="#/settings">Ver</a></div>`));

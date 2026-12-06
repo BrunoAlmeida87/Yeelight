@@ -134,7 +134,7 @@ export function render(root, { setTitle }) {
       <div class="setting"><div class="grow"><div class="t">Backups</div><div class="hint" data-bk>—</div></div><button class="btn sm" data-a="backup">${icon("download")}Criar backup</button></div>
       <div class="setting"><div class="grow"><div class="t">Servidor</div><div class="hint">Reiniciar aplica alterações de rede</div></div>
         <button class="btn sm" data-a="restart" ${local ? "" : "disabled"}>${icon("refresh")}Reiniciar</button></div>
-      <p class="hint" style="margin-top:12px">Documentação da API: <a href="/api/docs" target="_blank" rel="noopener">/api/docs</a> · Repositório: <a href="https://github.com/${esc(sys.repository)}" target="_blank" rel="noopener">${esc(sys.repository)}</a></p>`;
+      <p class="hint" style="margin-top:12px">Documentação da API: <a href="api/docs" target="_blank" rel="noopener">/api/docs</a> · Repositório: <a href="https://github.com/${esc(sys.repository)}" target="_blank" rel="noopener">${esc(sys.repository)}</a></p>`;
     const auto = switchEl(sys.autostart, async (v, ev) => {
       try { const r = await post("/system/autostart", { enabled: v }); if (!r.ok) throw new Error(r.error); toast(v ? "Iniciará com o Windows" : "Inicialização automática desativada"); } catch (er) { ev.target.checked = !v; toast(er.message, "err"); }
     }, "Iniciar com o Windows");

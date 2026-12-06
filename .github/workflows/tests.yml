@@ -1,0 +1,107 @@
+name: Testes
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
+    env:
+      LUMICONTROL_NO_UPDATE_CHECK: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Dependências
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: python -m ruff check lumicontrol tests scripts packaging
+      - name: Testes (pytest + simulador)
+        run: python -m pytest -q
+
+  frontend:
+    name: Interface (sintaxe JS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verifica módulos JavaScript
+        run: for f in $(find lumicontrol/web -name '*.js'); do node --check "$f" || exit 1; done
+
+  windows-scripts:
+    name: Scripts Windows (instalar/iniciar/parar)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      LUMICONTROL_NO_UPDATE_CHECK: "1"
+      LUMICONTROL_NO_TRAY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: instalar.bat /quiet
+        shell: cmd
+        run: call instalar.bat /quiet
+      - name: iniciar.bat /silent (modo simulação)
+        shell: cmd
+        env:
+          LUMICONTROL_SIMULATION: "1"
+        run: call iniciar.bat /silent
+      - name: Verifica a API
+        shell: pwsh
+        run: |
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Seconds 1
+            try { $h = Invoke-RestMethod http://127.0.0.1:8765/api/health; if ($h.ok) { $ok = $true; break } } catch {}
+          }
+          if (-not $ok) { throw "servidor não respondeu" }
+          Start-Sleep -Seconds 4
+          $s = Invoke-RestMethod http://127.0.0.1:8765/api/summary
+          "Resumo: $($s | ConvertTo-Json -Compress)"
+          if ($s.online -lt 1) { throw "nenhum dispositivo simulado online" }
+          $r = Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing
+          if ($r.StatusCode -ne 200) { throw "interface indisponível" }
+          # Host não local deve ser rejeitado (proteção contra DNS rebinding)
+          try { Invoke-WebRequest http://127.0.0.1:8765/api/health -Headers @{Host = "evil.example"} -UseBasicParsing; throw "Host externo aceito" } catch { if ($_.Exception.Response.StatusCode.value__ -ne 400) { throw } }
+      - name: iniciar.bat novamente (já em execução)
+        shell: cmd
+        run: call iniciar.bat /silent
+      - name: lumicontrol status
+        shell: cmd
+        run: .venv\Scripts\python.exe -m lumicontrol status
+      - name: parar.bat
+        shell: cmd
+        run: call parar.bat
+      - name: Confirma encerramento
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 3
+          try { Invoke-RestMethod http://127.0.0.1:8765/api/health -TimeoutSec 3; throw "servidor ainda em execução" } catch { if ($_.Exception.Message -eq "servidor ainda em execução") { throw } }
+          "Servidor encerrado"

@@ -180,7 +180,9 @@ export function openDeviceControl(id) {
   tabs.push(["effects", "Efeitos"]);
   tabs.push(["settings", "Ajustes"]);
   const panes = {};
-  const tabBar = segmented(tabs, tabs[0][0], (v) => show(v));
+  const colorMode = ["rgb", "hsv"].includes(dev.state?.color_mode) && tabs.some(([k]) => k === "color");
+  const firstTab = colorMode ? "color" : tabs[0][0];
+  const tabBar = segmented(tabs, firstTab, (v) => show(v));
   tabBar.style.marginBottom = "16px";
   body.append(tabBar);
   const show = (k) => { Object.entries(panes).forEach(([kk, p]) => p.classList.toggle("hidden", kk !== k)); if (k === "color") wheel?.redraw(); };
@@ -349,7 +351,7 @@ export function openDeviceControl(id) {
         ${d.last_error ? `<dt>Último erro</dt><dd class="err">${esc(d.last_error)}</dd>` : ""}`;
     };
   }
-  show(tabs[0][0]);
+  show(firstTab);
 
   function report(r) { if (r && !r.ok) toast(r.error, "err", 5000); }
 

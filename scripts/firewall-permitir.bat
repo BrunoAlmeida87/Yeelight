@@ -16,6 +16,9 @@ netsh advfirewall firewall delete rule name="LumiControl (python)" >nul 2>&1
 netsh advfirewall firewall delete rule name="LumiControl (pythonw)" >nul 2>&1
 netsh advfirewall firewall add rule name="LumiControl (python)" dir=in action=allow program="%cd%\.venv\Scripts\python.exe" profile=private enable=yes
 netsh advfirewall firewall add rule name="LumiControl (pythonw)" dir=in action=allow program="%cd%\.venv\Scripts\pythonw.exe" profile=private enable=yes
+netsh advfirewall firewall delete rule name="LumiControl (exe)" >nul 2>&1
+if exist "%cd%\LumiControl.exe" netsh advfirewall firewall add rule name="LumiControl (exe)" dir=in action=allow program="%cd%\LumiControl.exe" profile=private enable=yes
 echo Regras criadas. Para remover, execute este comando como administrador:
 echo   netsh advfirewall firewall delete rule name="LumiControl (python)"
+echo   (repita para "LumiControl (pythonw)" e "LumiControl (exe)")
 pause
