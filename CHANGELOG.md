@@ -2,6 +2,14 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [1.0.1] — 2026-12-08
+
+### Corrigido
+- O servidor não iniciava quando aberto pelo aplicativo de bandeja: o `LumiControl.exe` e o `iniciar.bat` falhavam com o erro `'charmap' codec can't encode character '\u2192'`.
+  - Causa: sem janela de console, o Windows usa a codificação cp1252, que não tem o caractere "→" da mensagem inicial.
+  - Correção: toda a saída de texto agora usa UTF-8, e caracteres impossíveis de exibir nunca interrompem o programa.
+- Novo teste automatizado reproduz o cenário. O teste do executável na release agora inicia o servidor do mesmo modo que a bandeja.
+
 ## [1.0.0] — 2026-12-06
 
 Primeira versão.
@@ -49,4 +57,5 @@ Primeira versão.
 - Ainda não validado com lâmpadas físicas (veja `docs/validacao-hardware.md`).
 - Luz de fundo (`bg_*`), modo música e temporizadores internos (`cron_*`) não são suportados.
 
+[1.0.1]: https://github.com/BrunoAlmeida87/Yeelight/releases/tag/v1.0.1
 [1.0.0]: https://github.com/BrunoAlmeida87/Yeelight/releases/tag/v1.0.0

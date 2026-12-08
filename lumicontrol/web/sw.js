@@ -1,5 +1,5 @@
 // Service worker: guarda a interface para abrir rapidamente (a API nunca é armazenada)
-const CACHE = "lumicontrol-v1.0.0";
+const CACHE = "lumicontrol-v1.0.1";
 const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/api.js", "js/store.js", "js/ui.js", "js/icons.js",
   "js/color.js", "js/theme.js", "js/components.js", "js/views/common.js", "js/views/home.js", "js/views/devices.js",
   "js/views/rooms.js", "js/views/scenes.js", "js/views/automations.js", "js/views/diagnostics.js",

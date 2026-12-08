@@ -36,6 +36,26 @@ from .security import CONTROL_HEADER
 EXIT_RESTART = 3
 
 
+def _safe_streams() -> None:
+    """Garante que mensagens nunca derrubem o programa por causa da codificação.
+
+    Quando a saída não é um console (servidor iniciado pela bandeja, executável sem janela ou saída
+    redirecionada), o Windows usa a codificação regional (cp1252), que não tem caracteres como "→".
+    """
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name)
+        if stream is None:  # executável sem console (LumiControl.exe)
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115
+            continue
+        try:
+            if stream.isatty():
+                stream.reconfigure(errors="replace")
+            else:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
 def _banner(cfg, urls: dict) -> None:
     line = "=" * 64
     print(line)
@@ -156,11 +176,7 @@ def cmd_status(cfg) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     frozen = getattr(sys, "frozen", False)
-    # Executável sem console (LumiControl.exe): não há stdout/stderr
-    if sys.stdout is None:
-        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
-    if sys.stderr is None:
-        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+    _safe_streams()
     if argv is None:
         argv = sys.argv[1:]
         if frozen and not argv:

@@ -1,7 +1,7 @@
 // Dados da demonstração (GitHub Pages). Dispositivos FICTÍCIOS gerados pelo simulador;
 // endereços na faixa de documentação 192.0.2.0/24 (RFC 5737) — nenhum dado real.
 export default {
- "version": "1.0.0",
+ "version": "1.0.1",
  "settings": {
   "timezone": "America/Sao_Paulo",
   "network_interface": "auto",

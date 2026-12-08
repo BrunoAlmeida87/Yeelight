@@ -82,13 +82,21 @@ jobs:
         run: |
           $dir = "dist\LumiControl"
           & "$dir\lumicontrol-cli.exe" --version
-          $p = Start-Process -FilePath "$dir\lumicontrol-cli.exe" -ArgumentList "run","--simulate","--no-browser" -PassThru -WindowStyle Hidden
+          # Igual ao aplicativo de bandeja: executável sem janela, com a saída redirecionada
+          # (no Windows a codificação dessa saída é cp1252)
+          $p = Start-Process -FilePath "$dir\LumiControl.exe" -ArgumentList "run","--simulate","--no-browser" -PassThru `
+            -RedirectStandardOutput server-out.txt -RedirectStandardError server-err.txt
           $ok = $false
           for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Seconds 1
             try { $h = Invoke-RestMethod http://127.0.0.1:8765/api/health; if ($h.ok) { $ok = $true; break } } catch {}
           }
-          if (-not $ok) { throw "executável não iniciou o servidor" }
+          if (-not $ok) {
+            Get-Content server-out.txt, server-err.txt -ErrorAction SilentlyContinue
+            Get-Content "$dir\data\logs\*.log" -ErrorAction SilentlyContinue
+            throw "executável não iniciou o servidor"
+          }
+          "Saída do servidor:"; Get-Content server-out.txt
           Start-Sleep -Seconds 4
           $s = Invoke-RestMethod http://127.0.0.1:8765/api/summary
           "Resumo: $($s | ConvertTo-Json -Compress)"
